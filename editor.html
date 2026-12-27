@@ -14,7 +14,6 @@
       --primary: #0284c7;
       --danger: #dc2626;
       --success: #16a34a;
-      --warn: #d97706;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -55,7 +54,6 @@
     .btn-sec { background: #475569; }
     .btn-success { background: var(--success); }
     .btn-danger { background: var(--danger); }
-    .btn-warn { background: var(--warn); }
     .btn-sm { padding: 5px 10px; font-size: 0.82rem; }
     input[type="file"] { display: none; }
 
@@ -114,14 +112,6 @@
     }
     label.small { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom: 3px; }
     #save-status { font-size: 0.82rem; color: #94a3b8; }
-    .gh-pill {
-      font-size: 0.78rem;
-      padding: 3px 9px;
-      border-radius: 99px;
-      background: #334155;
-      color: #cbd5e1;
-    }
-    .gh-pill.ok { background: #14532d; color: #bbf7d0; }
   </style>
 </head>
 <body>
@@ -129,15 +119,12 @@
 <header>
   <div class="row" style="margin:0;">
     <a href="index.html" style="color:#fff; text-decoration:none; font-weight:700; font-size:1.05rem;">🛠 Editor kvízů</a>
-    <span id="gh-status" class="gh-pill">GitHub nenastaven</span>
     <span id="save-status">Připraveno</span>
   </div>
   <div class="row" style="margin:0;">
-    <button class="btn btn-warn btn-sm" onclick="configureGitHub()" title="Nastavit přímý zápis do GitHub repozitáře">⚙️ GitHub</button>
-    <button class="btn btn-sec btn-sm" onclick="openJson()">📂 Otevřít kvizy.json</button>
-    <input type="file" id="fallback-open" accept=".json">
-    <button class="btn btn-success btn-sm" onclick="saveJson()">💾 Uložit kvizy.json</button>
-    <button class="btn btn-sec btn-sm" onclick="downloadJson()" title="Stáhnout jako novou zálohu">⬇ Export</button>
+    <button class="btn btn-sec btn-sm" onclick="loadFromCloud()">↻ Znovu načíst</button>
+    <button class="btn btn-success btn-sm" onclick="saveJson()">💾 Uložit kvíz</button>
+    <button class="btn btn-sec btn-sm" onclick="downloadJson()" title="Stáhnout zálohu do PC">⬇ Export</button>
   </div>
 </header>
 
@@ -157,6 +144,9 @@
 </div>
 
 <script>
+  // SEM VLOŽ URL TVÉHO NASAZENÉHO GOOGLE APPS SCRIPTU:
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyTN-qtXMb-NT_w2j0HdaimYfX8NsO7Ec1Lmd5gge3aAMWuMt1MVKlUoCurgw6RyprN0w/exec';
+
   let data = {
     kvizy: [
       {
@@ -168,186 +158,58 @@
     ]
   };
   let currentIdx = 0;
-  let jsonFileHandle = null;
   const localPreviews = {};
-
-  // --- GITHUB API ---
-  function getGhConfig() {
-    try { return JSON.parse(localStorage.getItem('kviz_gh_config') || 'null'); }
-    catch { return null; }
-  }
-
-  function updateGhPill() {
-    const pill = document.getElementById('gh-status');
-    const cfg = getGhConfig();
-    if (cfg && cfg.owner && cfg.repo && cfg.token) {
-      pill.textContent = `GH: ${cfg.owner}/${cfg.repo}`;
-      pill.classList.add('ok');
-    } else {
-      pill.textContent = 'GitHub nenastaven';
-      pill.classList.remove('ok');
-    }
-  }
-
-  function configureGitHub() {
-    const cur = getGhConfig() || { owner: '', repo: '', branch: 'main', token: '' };
-    const owner = prompt('GitHub uživatel / organizace:', cur.owner);
-    if (owner === null) return;
-    if (!owner.trim()) {
-      localStorage.removeItem('kviz_gh_config');
-      updateGhPill();
-      setStatus('GitHub odpojen (používá se lokální režim)');
-      return;
-    }
-    const repo = prompt('Název repozitáře:', cur.repo);
-    if (!repo) return;
-    const branch = prompt('Větev (obvykle main):', cur.branch || 'main') || 'main';
-    const token = prompt('GitHub Personal Access Token (zůstane jen v tomto prohlížeči):', cur.token);
-    if (!token) return;
-
-    localStorage.setItem('kviz_gh_config', JSON.stringify({
-      owner: owner.trim(),
-      repo: repo.trim(),
-      branch: branch.trim(),
-      token: token.trim()
-    }));
-    updateGhPill();
-    setStatus('✅ GitHub nastaven – změny se budou ukládat přímo do repozitáře');
-  }
-
-  async function githubPutFile(path, base64Content, commitMessage) {
-    const cfg = getGhConfig();
-    if (!cfg) throw new Error('GitHub není nastaven.');
-
-    const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${path}`;
-    const headers = {
-      'Authorization': `Bearer ${cfg.token}`,
-      'Accept': 'application/vnd.github+json',
-      'Content-Type': 'application/json'
-    };
-
-    let sha;
-    const getRes = await fetch(`${url}?ref=${encodeURIComponent(cfg.branch)}`, { headers });
-    if (getRes.ok) {
-      const existing = await getRes.json();
-      sha = existing.sha;
-    }
-
-    const body = { message: commitMessage, content: base64Content, branch: cfg.branch };
-    if (sha) body.sha = sha;
-
-    const putRes = await fetch(url, { method: 'PUT', headers, body: JSON.stringify(body) });
-    if (!putRes.ok) {
-      const err = await putRes.json().catch(() => ({}));
-      throw new Error(err.message || `HTTP ${putRes.status}`);
-    }
-    return await putRes.json();
-  }
-
-  function textToBase64(str) {
-    const bytes = new TextEncoder().encode(str);
-    let bin = '';
-    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    return btoa(bin);
-  }
-
-  function fileToBase64(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(',')[1]);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  }
-
-  // --- INICIALIZACE ---
-  updateGhPill();
-
-  fetch('kvizy.json')
-    .then(r => r.ok ? r.json() : Promise.reject())
-    .then(json => {
-      data = json;
-      currentIdx = 0;
-      setStatus('Načteno z kvizy.json');
-      render();
-    })
-    .catch(() => render());
 
   function setStatus(text) {
     document.getElementById('save-status').textContent = text;
   }
 
-  // --- OTEVŘENÍ & ULOŽENÍ JSON ---
-  async function openJson() {
-    if (window.showOpenFilePicker) {
-      try {
-        const [handle] = await window.showOpenFilePicker({
-          types: [{ description: 'JSON soubor', accept: { 'application/json': ['.json'] } }]
-        });
-        jsonFileHandle = handle;
-        const file = await handle.getFile();
-        data = JSON.parse(await file.text());
+  // --- NAČTENÍ Z GOOGLE TABULKY ---
+  async function loadFromCloud() {
+    setStatus('⏳ Načítám kvízy...');
+    try {
+      const res = await fetch(SCRIPT_URL);
+      const json = await res.json();
+      if (json && Array.isArray(json.kvizy)) {
+        data = json;
+        if (!data.kvizy.length) {
+          data.kvizy.push({
+            id: 'novy-kviz',
+            nazev: 'Nový hospodský kvíz',
+            datum: new Date().toISOString().slice(0, 10),
+            kola: []
+          });
+        }
         currentIdx = 0;
-        setStatus(`Připojen: ${file.name}`);
+        setStatus('✅ Načteno z cloudu');
         render();
-      } catch {}
-    } else {
-      document.getElementById('fallback-open').click();
+      } else {
+        throw new Error('Neplatný formát dat');
+      }
+    } catch (err) {
+      setStatus('❌ Chyba načítání');
+      render();
     }
   }
 
-  document.getElementById('fallback-open').addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      try {
-        data = JSON.parse(ev.target.result);
-        currentIdx = 0;
-        setStatus(`Načten: ${file.name}`);
-        render();
-      } catch (err) { alert('Chyba JSONu: ' + err.message); }
-    };
-    reader.readAsText(file);
-  });
+  loadFromCloud();
 
+  // --- ULOŽENÍ DO GOOGLE TABULKY ---
   async function saveJson() {
-    // 1. Přímý zápis na GitHub
-    if (getGhConfig()) {
-      setStatus('⏳ Ukládám kvizy.json na GitHub...');
-      try {
-        const jsonText = JSON.stringify(data, null, 2);
-        await githubPutFile('kvizy.json', textToBase64(jsonText), 'Aktualizace kvizy.json z editoru');
-        setStatus(`✅ Uloženo na GitHub (${new Date().toLocaleTimeString()})`);
-        return;
-      } catch (err) {
-        alert('Chyba při ukládání na GitHub: ' + err.message);
-        setStatus('❌ Chyba ukládání na GitHub');
-        return;
-      }
+    setStatus('⏳ Ukládám do cloudu...');
+    try {
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'saveJson', data })
+      });
+      const resp = await res.json();
+      if (!resp.ok) throw new Error(resp.error || 'Nepodařilo se uložit');
+      setStatus(`✅ Uloženo (${new Date().toLocaleTimeString()})`);
+    } catch (err) {
+      alert('Chyba při ukládání: ' + err.message);
+      setStatus('❌ Chyba ukládání');
     }
-
-    // 2. Lokální přepsání souboru (Chrome / Edge)
-    if (!jsonFileHandle && window.showSaveFilePicker) {
-      try {
-        jsonFileHandle = await window.showSaveFilePicker({
-          suggestedName: 'kvizy.json',
-          types: [{ description: 'JSON soubor', accept: { 'application/json': ['.json'] } }]
-        });
-      } catch { return; }
-    }
-    if (jsonFileHandle) {
-      try {
-        const writable = await jsonFileHandle.createWritable();
-        await writable.write(JSON.stringify(data, null, 2));
-        await writable.close();
-        setStatus(`✅ Uloženo lokálně (${new Date().toLocaleTimeString()})`);
-        return;
-      } catch (err) {
-        alert('Chyba ukládání: ' + err.message);
-      }
-    }
-    downloadJson();
   }
 
   function downloadJson() {
@@ -358,9 +220,10 @@
     a.download = 'kvizy.json';
     a.click();
     URL.revokeObjectURL(url);
-    setStatus('Staženo jako kvizy.json');
+    setStatus('Záloha stažena jako kvizy.json');
   }
 
+  // Ctrl + S pro rychlé uložení
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();
@@ -368,7 +231,16 @@
     }
   });
 
-  // --- MÉDIA ---
+  // --- NAHRÁNÍ OBRÁZKU / MP3 NA GOOGLE DISK ---
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
   async function handleMediaPick(input, rIdx, tIdx, qIdx) {
     const file = input.files[0];
     if (!file) return;
@@ -378,34 +250,38 @@
     const cleanId = (quiz.id || 'kviz').replace(/[^a-z0-9_-]/gi, '');
     const stamp = Date.now().toString(36).slice(-4);
     const indexedName = `${cleanId}_k${rIdx + 1}_t${tIdx + 1}_o${qIdx + 1}_${stamp}.${ext}`;
-    const relPath = `media/${indexedName}`;
 
-    // Okamžitý náhled
-    localPreviews[relPath] = URL.createObjectURL(file);
-    data.kvizy[currentIdx].kola[rIdx].temata[tIdx].otazky[qIdx].media = relPath;
+    // Okamžitý náhled, než se soubor nahraje
+    const tempPreview = URL.createObjectURL(file);
+    data.kvizy[currentIdx].kola[rIdx].temata[tIdx].otazky[qIdx].media = tempPreview;
+    localPreviews[tempPreview] = tempPreview;
     render();
 
-    // 1. Přímé nahrání do media/ na GitHubu
-    if (getGhConfig()) {
-      setStatus(`⏳ Nahrávám ${indexedName} do media/...`);
-      try {
-        const b64 = await fileToBase64(file);
-        await githubPutFile(relPath, b64, `Přidáno médium ${indexedName}`);
-        setStatus(`✅ Nahráno: ${relPath}`);
-        return;
-      } catch (err) {
-        alert('Chyba nahrávání média na GitHub: ' + err.message);
-        setStatus('❌ Chyba nahrávání média');
-        return;
-      }
-    }
+    setStatus(`⏳ Nahrávám ${indexedName} na Google Disk...`);
+    try {
+      const base64 = await fileToBase64(file);
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'uploadMedia',
+          filename: indexedName,
+          mimeType: file.type,
+          base64
+        })
+      });
+      const resp = await res.json();
+      if (!resp.ok) throw new Error(resp.error || 'Chyba nahrávání');
 
-    // 2. Fallback: stažení přejmenovaného souboru
-    const a = document.createElement('a');
-    a.href = localPreviews[relPath];
-    a.download = indexedName;
-    a.click();
-    setStatus(`Soubor "${indexedName}" stažen → vlož do složky media/`);
+      // Trvalý odkaz z Google Disku zapíšeme do otázky
+      data.kvizy[currentIdx].kola[rIdx].temata[tIdx].otazky[qIdx].media = resp.url;
+      localPreviews[resp.url] = tempPreview;
+      setStatus(`✅ Nahráno: ${indexedName} (nezapomeň kliknout na Uložit kvíz)`);
+      render();
+    } catch (err) {
+      alert('Chyba nahrávání média: ' + err.message);
+      setStatus('❌ Chyba nahrávání média');
+    }
   }
 
   // --- SPRÁVA KVÍZŮ, KOL, TÉMAT A OTÁZEK ---
@@ -415,7 +291,12 @@
     const name = prompt('Název nového kvízu:', 'Kvíz #' + (data.kvizy.length + 1));
     if (!name) return;
     const id = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    data.kvizy.push({ id: id || 'kviz-' + Date.now(), nazev: name, datum: new Date().toISOString().slice(0, 10), kola: [] });
+    data.kvizy.push({
+      id: id || 'kviz-' + Date.now(),
+      nazev: name,
+      datum: new Date().toISOString().slice(0, 10),
+      kola: []
+    });
     currentIdx = data.kvizy.length - 1;
     render();
   }
@@ -429,7 +310,12 @@
 
   function addRound(typ) {
     const q = data.kvizy[currentIdx];
-    const nazvy = { '2x5': '2 témata po 5 otázkách', '1x10': '1 téma po 10 otázkách', 'minutovka': 'Minutovka', '3x3': 'Finále: 3 témata po 3 otázkách' };
+    const nazvy = {
+      '2x5': '2 témata po 5 otázkách',
+      '1x10': '1 téma po 10 otázkách',
+      'minutovka': 'Minutovka',
+      '3x3': 'Finále: 3 témata po 3 otázkách'
+    };
     const kolo = { cislo: q.kola.length + 1, typ, nazev: nazvy[typ] || 'Kolo', temata: [] };
     if (typ === '2x5') kolo.temata.push(makeTopic('Téma 1', 5), makeTopic('Téma 2', 5));
     else if (typ === '1x10') kolo.temata.push(makeTopic('Hlavní téma', 10));
@@ -545,7 +431,7 @@
                 <input type="file" accept="image/*,audio/*" onchange="handleMediaPick(this, ${rIdx}, ${tIdx}, ${qIdx})">
               </label>
 
-              <input type="text" class="grow" value="${esc(q.media || '')}" placeholder="media/soubor.jpg" oninput="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].otazky[${qIdx}].media = this.value">
+              <input type="text" class="grow" value="${esc(q.media || '')}" placeholder="Odkaz na obrázek / mp3" oninput="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].otazky[${qIdx}].media = this.value">
               <button class="btn btn-danger btn-sm" onclick="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].otazky.splice(${qIdx},1); render();">✕</button>
             </div>
 
