@@ -250,12 +250,7 @@
     const cleanId = (quiz.id || 'kviz').replace(/[^a-z0-9_-]/gi, '');
     const stamp = Date.now().toString(36).slice(-4);
     const indexedName = `${cleanId}_k${rIdx + 1}_t${tIdx + 1}_o${qIdx + 1}_${stamp}.${ext}`;
-
-    // Okamžitý náhled, než se soubor nahraje
     const tempPreview = URL.createObjectURL(file);
-    data.kvizy[currentIdx].kola[rIdx].temata[tIdx].otazky[qIdx].media = tempPreview;
-    localPreviews[tempPreview] = tempPreview;
-    render();
 
     setStatus(`⏳ Nahrávám ${indexedName} na Google Disk...`);
     try {
@@ -273,14 +268,18 @@
       const resp = await res.json();
       if (!resp.ok) throw new Error(resp.error || 'Chyba nahrávání');
 
-      // Trvalý odkaz z Google Disku zapíšeme do otázky
+      // Až teď zapíšeme trvalý odkaz z Google Disku do dat
       data.kvizy[currentIdx].kola[rIdx].temata[tIdx].otazky[qIdx].media = resp.url;
       localPreviews[resp.url] = tempPreview;
-      setStatus(`✅ Nahráno: ${indexedName} (nezapomeň kliknout na Uložit kvíz)`);
       render();
+
+      // Rovnou uložíme aktualizovaný JSON do Google Tabulky
+      await saveJson();
     } catch (err) {
       alert('Chyba nahrávání média: ' + err.message);
       setStatus('❌ Chyba nahrávání média');
+    } finally {
+      input.value = '';
     }
   }
 
