@@ -496,7 +496,7 @@
   let timerInterval = null;
   let timeLeft = 60;
 
-  fetch('kvizy.json')
+  fetch('https://script.google.com/macros/s/AKfycbyTN-qtXMb-NT_w2j0HdaimYfX8NsO7Ec1Lmd5gge3aAMWuMt1MVKlUoCurgw6RyprN0w/exec')
     .then(r => r.ok ? r.json() : Promise.reject())
     .then(data => initData(data))
     .catch(() => console.log('Lokální režim: použij tlačítko Načíst kvizy.json'));
