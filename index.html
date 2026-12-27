@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hospodský kvíz</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 720px;
+    }
+    .logo {
+      font-size: 4rem;
+      margin-bottom: 12px;
+      line-height: 1;
+    }
+    h1 {
+      font-size: 2.8rem;
+      color: var(--accent);
+      margin-bottom: 12px;
+      letter-spacing: -0.02em;
+    }
+    p.lead {
+      font-size: 1.15rem;
+      color: var(--muted);
+      margin-bottom: 40px;
+    }
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 20px;
+    }
+    a.card {
+      background: var(--card);
+      border: 2px solid #334155;
+      border-radius: 16px;
+      padding: 36px 28px;
+      text-decoration: none;
+      color: var(--text);
+      transition: transform 0.2s, border-color 0.2s, background 0.2s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    a.card:hover {
+      transform: translateY(-4px);
+      background: var(--card-hover);
+      border-color: var(--accent);
+    }
+    a.card.primary {
+      border-color: var(--accent-dark);
+      background: linear-gradient(145deg, #1e293b, #0c4a6e);
+    }
+    a.card.primary:hover {
+      border-color: var(--accent);
+      background: linear-gradient(145deg, #273549, #0369a1);
+    }
+    .icon {
+      font-size: 2.6rem;
+      line-height: 1;
+    }
+    .title {
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+    .desc {
+      font-size: 0.95rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    footer {
+      margin-top: 48px;
+      font-size: 0.85rem;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <div class="logo">🍺</div>
+    <h1>Vítejte na hospodském kvízu</h1>
+    <p class="lead">Vyberte si, jestli chcete spustit hru na projektoru, nebo připravit nové otázky.</p>
+
+    <div class="actions">
+      <a href="kviz.html" class="card primary">
+        <span class="icon">▶️</span>
+        <span class="title">Hrát</span>
+        <span class="desc">Spustit připravený kvíz po jednotlivých otázkách, včetně časovače a vyhodnocení.</span>
+      </a>
+
+      <a href="editor.html" class="card">
+        <span class="icon">🛠️</span>
+        <span class="title">Vytvořit kvíz</span>
+        <span class="desc">Upravit stávající nebo založit nový kvíz, přidat kola, fotky a hudbu.</span>
+      </a>
+    </div>
+
+    <footer>
+      Ovládání během hry funguje i šipkami ← a → na klávesnici.
+    </footer>
+  </div>
+
+</body>
+</html>

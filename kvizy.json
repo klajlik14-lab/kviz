@@ -1,0 +1,113 @@
+{
+  "kvizy": [
+    {
+      "id": "testovaci-kviz-2026",
+      "nazev": "Hospodský kvíz #1 – Ukázkový",
+      "datum": "2026-12-26",
+      "kola": [
+        {
+          "cislo": 1,
+          "typ": "2x5",
+          "nazev": "2 témata po 5 otázkách",
+          "temata": [
+            {
+              "nazev": "Český film",
+              "otazky": [
+                {
+                  "typ": "text",
+                  "zadani": "Ve kterém roce měl premiéru film Pelíšky?",
+                  "odpoved": "1999",
+                  "media": ""
+                },
+                {
+                  "typ": "moznosti",
+                  "zadani": "Kdo režíroval film Obecná škola?",
+                  "moznosti": ["Jan Svěrák", "Jiří Menzel", "Věra Chytilová", "Miloš Forman"],
+                  "spravnaMoznost": 0,
+                  "media": ""
+                },
+                {
+                  "typ": "hudba",
+                  "zadani": "Poznej film podle ústřední melodie.",
+                  "odpoved": "Piráti z Karibiku",
+                  "media": "media/pirati.mp3"
+                },
+                {
+                  "typ": "text",
+                  "zadani": "Kdo ztvárnil hlavní roli v seriálu Okresní přebor (Jirka Luňák)?",
+                  "odpoved": "Ondřej Vetchý",
+                  "media": ""
+                },
+                {
+                  "typ": "text",
+                  "zadani": "Jak se jmenuje pes v kresleném filmu Maxipes Fík?",
+                  "odpoved": "Fík (chyták – Ája je holčička!)",
+                  "media": ""
+                }
+              ]
+            },
+            {
+              "nazev": "Spojovačka & Mix",
+              "otazky": [
+                {
+                  "typ": "spojovacka",
+                  "zadani": "Spojte hlavní města s jejich státy:",
+                  "pary": [
+                    { "levy": "Canberra", "pravy": "Austrálie" },
+                    { "levy": "Ottawa", "pravy": "Kanada" },
+                    { "levy": "Brasília", "pravy": "Brazílie" },
+                    { "levy": "Pretoria", "pravy": "JAR" }
+                  ],
+                  "media": ""
+                },
+                {
+                  "typ": "text",
+                  "zadani": "Kolik hráčů je zároveň na hřišti v jednom basketbalovém týmu?",
+                  "odpoved": "5",
+                  "media": ""
+                },
+                {
+                  "typ": "moznosti",
+                  "zadani": "Který plyn tvoří největší část zemské atmosféry?",
+                  "moznosti": ["Kyslík", "Dusík", "Oxid uhličitý"],
+                  "spravnaMoznost": 1,
+                  "media": ""
+                },
+                {
+                  "typ": "text",
+                  "zadani": "Co znamená zkratka FIFA (česky nebo originál)?",
+                  "odpoved": "Mezinárodní federace fotbalových asociací",
+                  "media": ""
+                },
+                {
+                  "typ": "text",
+                  "zadani": "Který prvek má v periodické tabulce značku W?",
+                  "odpoved": "Wolfram",
+                  "media": ""
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cislo": 2,
+          "typ": "minutovka",
+          "nazev": "Minutovka: Evropa",
+          "temata": [
+            {
+              "nazev": "60 vteřin",
+              "otazky": [
+                {
+                  "typ": "text",
+                  "zadani": "Napište co nejvíce států, které sousedí s Německem (max. 9).",
+                  "odpoved": "Dánsko, Polsko, Česko, Rakousko, Švýcarsko, Francie, Lucembursko, Belgie, Nizozemsko",
+                  "media": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

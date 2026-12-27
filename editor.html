@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Editor kvízů</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --panel: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #0284c7;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warn: #d97706;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 80px;
+    }
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-sec { background: #475569; }
+    .btn-success { background: var(--success); }
+    .btn-danger { background: var(--danger); }
+    .btn-warn { background: var(--warn); }
+    .btn-sm { padding: 5px 10px; font-size: 0.82rem; }
+    input[type="file"] { display: none; }
+
+    .container { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    input[type="text"], input[type="date"], select, textarea {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    textarea { width: 100%; min-height: 60px; resize: vertical; }
+    .grow { flex: 1; min-width: 180px; }
+
+    .round-box {
+      border-left: 4px solid var(--primary);
+      background: #f8fafc;
+      padding: 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+    .topic-box {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 12px;
+    }
+    .question-box {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+    .media-preview {
+      margin-bottom: 8px;
+      max-height: 130px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    label.small { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom: 3px; }
+    #save-status { font-size: 0.82rem; color: #94a3b8; }
+    .gh-pill {
+      font-size: 0.78rem;
+      padding: 3px 9px;
+      border-radius: 99px;
+      background: #334155;
+      color: #cbd5e1;
+    }
+    .gh-pill.ok { background: #14532d; color: #bbf7d0; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="row" style="margin:0;">
+    <a href="index.html" style="color:#fff; text-decoration:none; font-weight:700; font-size:1.05rem;">🛠 Editor kvízů</a>
+    <span id="gh-status" class="gh-pill">GitHub nenastaven</span>
+    <span id="save-status">Připraveno</span>
+  </div>
+  <div class="row" style="margin:0;">
+    <button class="btn btn-warn btn-sm" onclick="configureGitHub()" title="Nastavit přímý zápis do GitHub repozitáře">⚙️ GitHub</button>
+    <button class="btn btn-sec btn-sm" onclick="openJson()">📂 Otevřít kvizy.json</button>
+    <input type="file" id="fallback-open" accept=".json">
+    <button class="btn btn-success btn-sm" onclick="saveJson()">💾 Uložit kvizy.json</button>
+    <button class="btn btn-sec btn-sm" onclick="downloadJson()" title="Stáhnout jako novou zálohu">⬇ Export</button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="card">
+    <div class="row" style="margin-bottom:0;">
+      <div class="grow">
+        <label class="small">Vybraný kvíz</label>
+        <select id="quiz-select" style="width:100%;" onchange="selectQuiz(this.value)"></select>
+      </div>
+      <button class="btn" onclick="addQuiz()" style="margin-top:16px;">+ Nový kvíz</button>
+      <button class="btn btn-danger" onclick="deleteQuiz()" style="margin-top:16px;">Smazat kvíz</button>
+    </div>
+  </div>
+
+  <div id="quiz-editor"></div>
+</div>
+
+<script>
+  let data = {
+    kvizy: [
+      {
+        id: 'novy-kviz',
+        nazev: 'Nový hospodský kvíz',
+        datum: new Date().toISOString().slice(0, 10),
+        kola: []
+      }
+    ]
+  };
+  let currentIdx = 0;
+  let jsonFileHandle = null;
+  const localPreviews = {};
+
+  // --- GITHUB API ---
+  function getGhConfig() {
+    try { return JSON.parse(localStorage.getItem('kviz_gh_config') || 'null'); }
+    catch { return null; }
+  }
+
+  function updateGhPill() {
+    const pill = document.getElementById('gh-status');
+    const cfg = getGhConfig();
+    if (cfg && cfg.owner && cfg.repo && cfg.token) {
+      pill.textContent = `GH: ${cfg.owner}/${cfg.repo}`;
+      pill.classList.add('ok');
+    } else {
+      pill.textContent = 'GitHub nenastaven';
+      pill.classList.remove('ok');
+    }
+  }
+
+  function configureGitHub() {
+    const cur = getGhConfig() || { owner: '', repo: '', branch: 'main', token: '' };
+    const owner = prompt('GitHub uživatel / organizace:', cur.owner);
+    if (owner === null) return;
+    if (!owner.trim()) {
+      localStorage.removeItem('kviz_gh_config');
+      updateGhPill();
+      setStatus('GitHub odpojen (používá se lokální režim)');
+      return;
+    }
+    const repo = prompt('Název repozitáře:', cur.repo);
+    if (!repo) return;
+    const branch = prompt('Větev (obvykle main):', cur.branch || 'main') || 'main';
+    const token = prompt('GitHub Personal Access Token (zůstane jen v tomto prohlížeči):', cur.token);
+    if (!token) return;
+
+    localStorage.setItem('kviz_gh_config', JSON.stringify({
+      owner: owner.trim(),
+      repo: repo.trim(),
+      branch: branch.trim(),
+      token: token.trim()
+    }));
+    updateGhPill();
+    setStatus('✅ GitHub nastaven – změny se budou ukládat přímo do repozitáře');
+  }
+
+  async function githubPutFile(path, base64Content, commitMessage) {
+    const cfg = getGhConfig();
+    if (!cfg) throw new Error('GitHub není nastaven.');
+
+    const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${path}`;
+    const headers = {
+      'Authorization': `Bearer ${cfg.token}`,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    };
+
+    let sha;
+    const getRes = await fetch(`${url}?ref=${encodeURIComponent(cfg.branch)}`, { headers });
+    if (getRes.ok) {
+      const existing = await getRes.json();
+      sha = existing.sha;
+    }
+
+    const body = { message: commitMessage, content: base64Content, branch: cfg.branch };
+    if (sha) body.sha = sha;
+
+    const putRes = await fetch(url, { method: 'PUT', headers, body: JSON.stringify(body) });
+    if (!putRes.ok) {
+      const err = await putRes.json().catch(() => ({}));
+      throw new Error(err.message || `HTTP ${putRes.status}`);
+    }
+    return await putRes.json();
+  }
+
+  function textToBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // --- INICIALIZACE ---
+  updateGhPill();
+
+  fetch('kvizy.json')
+    .then(r => r.ok ? r.json() : Promise.reject())
+    .then(json => {
+      data = json;
+      currentIdx = 0;
+      setStatus('Načteno z kvizy.json');
+      render();
+    })
+    .catch(() => render());
+
+  function setStatus(text) {
+    document.getElementById('save-status').textContent = text;
+  }
+
+  // --- OTEVŘENÍ & ULOŽENÍ JSON ---
+  async function openJson() {
+    if (window.showOpenFilePicker) {
+      try {
+        const [handle] = await window.showOpenFilePicker({
+          types: [{ description: 'JSON soubor', accept: { 'application/json': ['.json'] } }]
+        });
+        jsonFileHandle = handle;
+        const file = await handle.getFile();
+        data = JSON.parse(await file.text());
+        currentIdx = 0;
+        setStatus(`Připojen: ${file.name}`);
+        render();
+      } catch {}
+    } else {
+      document.getElementById('fallback-open').click();
+    }
+  }
+
+  document.getElementById('fallback-open').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        data = JSON.parse(ev.target.result);
+        currentIdx = 0;
+        setStatus(`Načten: ${file.name}`);
+        render();
+      } catch (err) { alert('Chyba JSONu: ' + err.message); }
+    };
+    reader.readAsText(file);
+  });
+
+  async function saveJson() {
+    // 1. Přímý zápis na GitHub
+    if (getGhConfig()) {
+      setStatus('⏳ Ukládám kvizy.json na GitHub...');
+      try {
+        const jsonText = JSON.stringify(data, null, 2);
+        await githubPutFile('kvizy.json', textToBase64(jsonText), 'Aktualizace kvizy.json z editoru');
+        setStatus(`✅ Uloženo na GitHub (${new Date().toLocaleTimeString()})`);
+        return;
+      } catch (err) {
+        alert('Chyba při ukládání na GitHub: ' + err.message);
+        setStatus('❌ Chyba ukládání na GitHub');
+        return;
+      }
+    }
+
+    // 2. Lokální přepsání souboru (Chrome / Edge)
+    if (!jsonFileHandle && window.showSaveFilePicker) {
+      try {
+        jsonFileHandle = await window.showSaveFilePicker({
+          suggestedName: 'kvizy.json',
+          types: [{ description: 'JSON soubor', accept: { 'application/json': ['.json'] } }]
+        });
+      } catch { return; }
+    }
+    if (jsonFileHandle) {
+      try {
+        const writable = await jsonFileHandle.createWritable();
+        await writable.write(JSON.stringify(data, null, 2));
+        await writable.close();
+        setStatus(`✅ Uloženo lokálně (${new Date().toLocaleTimeString()})`);
+        return;
+      } catch (err) {
+        alert('Chyba ukládání: ' + err.message);
+      }
+    }
+    downloadJson();
+  }
+
+  function downloadJson() {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'kvizy.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    setStatus('Staženo jako kvizy.json');
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      saveJson();
+    }
+  });
+
+  // --- MÉDIA ---
+  async function handleMediaPick(input, rIdx, tIdx, qIdx) {
+    const file = input.files[0];
+    if (!file) return;
+
+    const quiz = data.kvizy[currentIdx];
+    const ext = (file.name.split('.').pop() || 'bin').toLowerCase();
+    const cleanId = (quiz.id || 'kviz').replace(/[^a-z0-9_-]/gi, '');
+    const stamp = Date.now().toString(36).slice(-4);
+    const indexedName = `${cleanId}_k${rIdx + 1}_t${tIdx + 1}_o${qIdx + 1}_${stamp}.${ext}`;
+    const relPath = `media/${indexedName}`;
+
+    // Okamžitý náhled
+    localPreviews[relPath] = URL.createObjectURL(file);
+    data.kvizy[currentIdx].kola[rIdx].temata[tIdx].otazky[qIdx].media = relPath;
+    render();
+
+    // 1. Přímé nahrání do media/ na GitHubu
+    if (getGhConfig()) {
+      setStatus(`⏳ Nahrávám ${indexedName} do media/...`);
+      try {
+        const b64 = await fileToBase64(file);
+        await githubPutFile(relPath, b64, `Přidáno médium ${indexedName}`);
+        setStatus(`✅ Nahráno: ${relPath}`);
+        return;
+      } catch (err) {
+        alert('Chyba nahrávání média na GitHub: ' + err.message);
+        setStatus('❌ Chyba nahrávání média');
+        return;
+      }
+    }
+
+    // 2. Fallback: stažení přejmenovaného souboru
+    const a = document.createElement('a');
+    a.href = localPreviews[relPath];
+    a.download = indexedName;
+    a.click();
+    setStatus(`Soubor "${indexedName}" stažen → vlož do složky media/`);
+  }
+
+  // --- SPRÁVA KVÍZŮ, KOL, TÉMAT A OTÁZEK ---
+  function selectQuiz(idx) { currentIdx = Number(idx); render(); }
+
+  function addQuiz() {
+    const name = prompt('Název nového kvízu:', 'Kvíz #' + (data.kvizy.length + 1));
+    if (!name) return;
+    const id = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    data.kvizy.push({ id: id || 'kviz-' + Date.now(), nazev: name, datum: new Date().toISOString().slice(0, 10), kola: [] });
+    currentIdx = data.kvizy.length - 1;
+    render();
+  }
+
+  function deleteQuiz() {
+    if (!data.kvizy.length || !confirm('Opravdu smazat tento kvíz?')) return;
+    data.kvizy.splice(currentIdx, 1);
+    currentIdx = Math.max(0, currentIdx - 1);
+    render();
+  }
+
+  function addRound(typ) {
+    const q = data.kvizy[currentIdx];
+    const nazvy = { '2x5': '2 témata po 5 otázkách', '1x10': '1 téma po 10 otázkách', 'minutovka': 'Minutovka', '3x3': 'Finále: 3 témata po 3 otázkách' };
+    const kolo = { cislo: q.kola.length + 1, typ, nazev: nazvy[typ] || 'Kolo', temata: [] };
+    if (typ === '2x5') kolo.temata.push(makeTopic('Téma 1', 5), makeTopic('Téma 2', 5));
+    else if (typ === '1x10') kolo.temata.push(makeTopic('Hlavní téma', 10));
+    else if (typ === '3x3') kolo.temata.push(makeTopic('Téma 1', 3), makeTopic('Téma 2', 3), makeTopic('Téma 3', 3));
+    else if (typ === 'minutovka') kolo.temata.push(makeTopic('60 vteřin', 1));
+    q.kola.push(kolo);
+    render();
+  }
+
+  function makeTopic(nazev, count) {
+    return { nazev, otazky: Array.from({ length: count }, () => ({ typ: 'text', zadani: '', odpoved: '', media: '' })) };
+  }
+
+  function changeQType(r, t, q, newType) {
+    const obj = data.kvizy[currentIdx].kola[r].temata[t].otazky[q];
+    obj.typ = newType;
+    if (newType === 'moznosti' && !obj.moznosti) { obj.moznosti = ['', '', '', '']; obj.spravnaMoznost = 0; }
+    if (newType === 'spojovacka' && !obj.pary) { obj.pary = [{ levy: '', pravy: '' }, { levy: '', pravy: '' }, { levy: '', pravy: '' }]; }
+    render();
+  }
+
+  function moveQuestion(rIdx, tIdx, qIdx, delta) {
+    const arr = data.kvizy[currentIdx].kola[rIdx].temata[tIdx].otazky;
+    const target = qIdx + delta;
+    if (target < 0 || target >= arr.length) return;
+    [arr[qIdx], arr[target]] = [arr[target], arr[qIdx]];
+    render();
+  }
+
+  function moveRound(rIdx, delta) {
+    const arr = data.kvizy[currentIdx].kola;
+    const target = rIdx + delta;
+    if (target < 0 || target >= arr.length) return;
+    [arr[rIdx], arr[target]] = [arr[target], arr[rIdx]];
+    arr.forEach((kolo, i) => { kolo.cislo = i + 1; });
+    render();
+  }
+
+  // --- VYKRESLENÍ ---
+  function render() {
+    document.getElementById('quiz-select').innerHTML = data.kvizy
+      .map((k, i) => `<option value="${i}" ${i === currentIdx ? 'selected' : ''}>${esc(k.nazev)}</option>`).join('');
+
+    const editor = document.getElementById('quiz-editor');
+    const quiz = data.kvizy[currentIdx];
+    if (!quiz) { editor.innerHTML = '<div class="card">Zatím tu žádný kvíz není.</div>'; return; }
+
+    let html = `
+      <div class="card">
+        <div class="row">
+          <div class="grow">
+            <label class="small">Název kvízu</label>
+            <input type="text" style="width:100%" value="${esc(quiz.nazev)}" oninput="data.kvizy[${currentIdx}].nazev = this.value">
+          </div>
+          <div>
+            <label class="small">ID (pro názvy souborů)</label>
+            <input type="text" value="${esc(quiz.id || '')}" oninput="data.kvizy[${currentIdx}].id = this.value">
+          </div>
+          <div>
+            <label class="small">Datum</label>
+            <input type="date" value="${esc(quiz.datum || '')}" oninput="data.kvizy[${currentIdx}].datum = this.value">
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px; margin-bottom:0;">
+          <span style="font-size:0.85rem; color:var(--muted);">Přidat kolo:</span>
+          <button class="btn btn-sm" onclick="addRound('2x5')">+ 2×5</button>
+          <button class="btn btn-sm" onclick="addRound('1x10')">+ 1×10</button>
+          <button class="btn btn-sm" onclick="addRound('minutovka')">+ Minutovka</button>
+          <button class="btn btn-sm" onclick="addRound('3x3')">+ 3×3 (Finále)</button>
+        </div>
+      </div>
+    `;
+
+    quiz.kola.forEach((kolo, rIdx) => {
+      html += `<div class="round-box">
+        <div class="row">
+          <button class="btn btn-sec btn-sm" onclick="moveRound(${rIdx}, -1)" ${rIdx === 0 ? 'disabled' : ''} title="Posunout kolo nahoru">↑</button>
+          <button class="btn btn-sec btn-sm" onclick="moveRound(${rIdx}, 1)" ${rIdx === quiz.kola.length - 1 ? 'disabled' : ''} title="Posunout kolo dolů">↓</button>
+          <strong style="color:var(--primary);">${rIdx + 1}. kolo (${kolo.typ})</strong>
+          <input type="text" class="grow" value="${esc(kolo.nazev)}" oninput="data.kvizy[${currentIdx}].kola[${rIdx}].nazev = this.value" placeholder="Název kola">
+          <button class="btn btn-danger btn-sm" onclick="data.kvizy[${currentIdx}].kola.splice(${rIdx},1); render();">Smazat kolo</button>
+        </div>
+      `;
+
+      kolo.temata.forEach((tema, tIdx) => {
+        html += `<div class="topic-box">
+          <div class="row">
+            <input type="text" class="grow" value="${esc(tema.nazev)}" oninput="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].nazev = this.value" placeholder="Název tématu">
+            <button class="btn btn-sm" onclick="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].otazky.push({typ:'text',zadani:'',odpoved:'',media:''}); render();">+ Otázka</button>
+            <button class="btn btn-danger btn-sm" onclick="if(confirm('Smazat celé téma?')){data.kvizy[${currentIdx}].kola[${rIdx}].temata.splice(${tIdx},1); render();}" title="Smazat téma">🗑</button>
+          </div>
+        `;
+
+        tema.otazky.forEach((q, qIdx) => {
+          const isAudio = q.typ === 'hudba' || /\.(mp3|wav|ogg|m4a)$/i.test(q.media || '');
+          const previewSrc = q.media ? (localPreviews[q.media] || q.media) : '';
+
+          html += `<div class="question-box">
+            <div class="row">
+              <strong>#${qIdx + 1}</strong>
+              <button class="btn btn-sec btn-sm" onclick="moveQuestion(${rIdx},${tIdx},${qIdx},-1)" ${qIdx === 0 ? 'disabled' : ''} title="Posunout nahoru">↑</button>
+              <button class="btn btn-sec btn-sm" onclick="moveQuestion(${rIdx},${tIdx},${qIdx},1)" ${qIdx === tema.otazky.length - 1 ? 'disabled' : ''} title="Posunout dolů">↓</button>
+              <select onchange="changeQType(${rIdx},${tIdx},${qIdx},this.value)">
+                <option value="text" ${q.typ === 'text' ? 'selected' : ''}>Text (+ fotka)</option>
+                <option value="hudba" ${q.typ === 'hudba' ? 'selected' : ''}>Hudba (mp3)</option>
+                <option value="moznosti" ${q.typ === 'moznosti' ? 'selected' : ''}>Možnosti</option>
+                <option value="spojovacka" ${q.typ === 'spojovacka' ? 'selected' : ''}>Spojovačka</option>
+                <option value="tipovacka" ${q.typ === 'tipovacka' ? 'selected' : ''}>Tipovačka (bonus)</option>
+              </select>
+
+              <label class="btn btn-sec btn-sm">
+                📎 Vybrat fotku / mp3
+                <input type="file" accept="image/*,audio/*" onchange="handleMediaPick(this, ${rIdx}, ${tIdx}, ${qIdx})">
+              </label>
+
+              <input type="text" class="grow" value="${esc(q.media || '')}" placeholder="media/soubor.jpg" oninput="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].otazky[${qIdx}].media = this.value">
+              <button class="btn btn-danger btn-sm" onclick="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].otazky.splice(${qIdx},1); render();">✕</button>
+            </div>
+
+            ${previewSrc ? (isAudio
+              ? `<audio controls src="${esc(previewSrc)}" style="margin-bottom:8px; height:32px;"></audio>`
+              : `<img class="media-preview" src="${esc(previewSrc)}" alt="Náhled" onerror="this.style.display='none'">`
+            ) : ''}
+
+            <textarea placeholder="Zadání otázky..." oninput="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].otazky[${qIdx}].zadani = this.value">${esc(q.zadani)}</textarea>
+          `;
+
+          if (q.typ === 'moznosti') {
+            q.moznosti = q.moznosti || ['', '', '', ''];
+            html += `<div style="margin-top:8px;">`;
+            q.moznosti.forEach((m, mi) => {
+              html += `<div class="row" style="margin-bottom:4px;">
+                <input type="radio" name="spr-${rIdx}-${tIdx}-${qIdx}" ${Number(q.spravnaMoznost) === mi ? 'checked' : ''} onchange="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].otazky[${qIdx}].spravnaMoznost = ${mi}">
+                <input type="text" class="grow" value="${esc(m)}" placeholder="Možnost ${String.fromCharCode(65+mi)}" oninput="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].otazky[${qIdx}].moznosti[${mi}] = this.value">
+                <button class="btn btn-sec btn-sm" onclick="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].otazky[${qIdx}].moznosti.splice(${mi},1); render();">−</button>
+              </div>`;
+            });
+            html += `<button class="btn btn-sm btn-sec" onclick="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].otazky[${qIdx}].moznosti.push(''); render();">+ Přidat možnost</button></div>`;
+          } else if (q.typ === 'spojovacka') {
+            q.pary = q.pary || [{ levy: '', pravy: '' }, { levy: '', pravy: '' }];
+            html += `<div style="margin-top:8px;">`;
+            q.pary.forEach((p, pi) => {
+              html += `<div class="row" style="margin-bottom:4px;">
+                <input type="text" class="grow" value="${esc(p.levy)}" placeholder="Levý sloupec" oninput="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].otazky[${qIdx}].pary[${pi}].levy = this.value">
+                <span>↔</span>
+                <input type="text" class="grow" value="${esc(p.pravy)}" placeholder="Správný pár (pravý)" oninput="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].otazky[${qIdx}].pary[${pi}].pravy = this.value">
+                <button class="btn btn-sec btn-sm" onclick="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].otazky[${qIdx}].pary.splice(${pi},1); render();">−</button>
+              </div>`;
+            });
+            html += `<button class="btn btn-sm btn-sec" onclick="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].otazky[${qIdx}].pary.push({levy:'',pravy:''}); render();">+ Přidat pár</button></div>`;
+          } else {
+            html += `<input type="text" style="width:100%; margin-top:6px;" value="${esc(q.odpoved || '')}" placeholder="Správná odpověď..." oninput="data.kvizy[${currentIdx}].kola[${rIdx}].temata[${tIdx}].otazky[${qIdx}].odpoved = this.value">`;
+          }
+
+          html += `</div>`;
+        });
+        html += `</div>`;
+      });
+
+      html += `<button class="btn btn-sec btn-sm" style="margin-top:8px;" onclick="data.kvizy[${currentIdx}].kola[${rIdx}].temata.push(makeTopic('Nové téma', 1)); render();">+ Přidat další téma do kola</button>`;
+      html += `</div>`;
+    });
+
+    editor.innerHTML = html;
+  }
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+</script>
+</body>
+</html>
