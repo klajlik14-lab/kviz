@@ -428,6 +428,11 @@
       border-color: var(--success);
       color: var(--success-text);
     }
+    /* Schová tlačítko editoru v režimu celé obrazovky */
+:fullscreen .editor-only,
+:-webkit-full-screen .editor-only {
+  display: none !important;
+}
   </style>
 </head>
 <body>
@@ -438,6 +443,7 @@
     <select id="quiz-select" class="hidden"></select>
   </div>
   <div class="header-right">
+    <a href="editor.html" class="btn-link editor-only" onclick="return openQuizInEditor()">🛠 Editor</a>
     <button id="reveal-all-btn" class="reveal-btn hidden" onclick="toggleReveal()">
       👁 Odhalit výsledky kola
     </button>
@@ -545,6 +551,12 @@
 
     select.classList.remove('hidden');
     select.onchange = (e) => startQuiz(Number(e.target.value));
+
+    const urlId = new URLSearchParams(window.location.search).get('quiz');
+    if (urlId) {
+      const found = data.kvizy.findIndex(k => k.id === urlId);
+      if (found !== -1) startQuiz(found);
+    }
   }
 
   function startQuiz(idx) {
@@ -871,6 +883,13 @@
   }
 
   applyTheme(localStorage.getItem('kviz_theme') || 'dark');
+  function openQuizInEditor() {
+    const target = currentQuiz && currentQuiz.id
+      ? `editor.html?quiz=${encodeURIComponent(currentQuiz.id)}`
+      : 'editor.html';
+    window.location.href = target;
+    return false;
+  }
 </script>
 </body>
 </html>
