@@ -122,6 +122,7 @@
     <span id="save-status">Připraveno</span>
   </div>
   <div class="row" style="margin:0;">
+    <button class="btn btn-sec btn-sm" onclick="importQuizJson()">📥 Vložit JSON</button>
     <button class="btn btn-sec btn-sm" onclick="loadFromCloud()">↻ Znovu načíst</button>
     <button class="btn btn-success btn-sm" onclick="saveJson()">💾 Uložit kvíz</button>
     <button class="btn btn-sec btn-sm" onclick="downloadJson()" title="Stáhnout zálohu do PC">⬇ Export</button>
@@ -497,6 +498,33 @@
       : 'kviz.html';
     window.location.href = target;
     return false;
+  }
+  function importQuizJson() {
+    const raw = prompt('Vlož JSON jednoho kvízu (nebo celého objektu { "kvizy": [...] }):');
+    if (!raw || !raw.trim()) return;
+
+    try {
+      const parsed = JSON.parse(raw);
+
+      // Zvládne jak jeden objekt kvízu { id, nazev, kola... }, tak celý { kvizy: [...] }
+      if (parsed && Array.isArray(parsed.kvizy)) {
+        data.kvizy.push(...parsed.kvizy);
+        currentIdx = data.kvizy.length - 1;
+        setStatus(`✅ Načteno ${parsed.kvizy.length} kvízů z JSONu (nezapomeň uložit)`);
+      } else if (parsed && Array.isArray(parsed.kola)) {
+        if (!parsed.id) parsed.id = 'kviz-' + Date.now();
+        if (!parsed.nazev) parsed.nazev = 'Importovaný kvíz';
+        data.kvizy.push(parsed);
+        currentIdx = data.kvizy.length - 1;
+        setStatus(`✅ Přidán kvíz "${parsed.nazev}" (nezapomeň uložit)`);
+      } else {
+        throw new Error('JSON musí obsahovat buď pole "kola" (jeden kvíz), nebo pole "kvizy".');
+      }
+
+      render();
+    } catch (err) {
+      alert('Chyba v JSONu:\n' + err.message);
+    }
   }
 </script>
 </body>
