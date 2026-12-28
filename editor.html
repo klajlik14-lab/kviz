@@ -182,6 +182,11 @@
           });
         }
         currentIdx = 0;
+        const urlId = new URLSearchParams(window.location.search).get('quiz');
+        if (urlId) {
+          const found = data.kvizy.findIndex(k => k.id === urlId);
+          if (found !== -1) currentIdx = found;
+        }
         setStatus('✅ Načteno z cloudu');
         render();
       } else {
