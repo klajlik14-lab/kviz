@@ -498,6 +498,7 @@
   let currentSlideIndex = 0;
   let totalSlides = 0;
   let revealAnswers = false;
+  let quizSeed = 0;
 
   let timerInterval = null;
   let timeLeft = 60;
@@ -564,6 +565,7 @@
     currentRoundIndex = 0;
     currentSlideIndex = 0;
     revealAnswers = false;
+    quizSeed = Math.floor(Math.random() * 10000);
     document.getElementById('quiz-select').value = idx;
     document.getElementById('welcome-screen').classList.add('hidden');
     document.getElementById('game-screen').classList.remove('hidden');
@@ -671,8 +673,13 @@
           });
           slidesHtml += `</div>`;
         } else if (q.typ === 'spojovacka' && Array.isArray(q.pary)) {
-          const rightItems = q.pary.map((p, idx) => ({ text: p.pravy, origIdx: idx }));
-          rightItems.sort((a, b) => ((a.origIdx * 7 + qIdx) % 13) - ((b.origIdx * 7 + qIdx) % 13));
+const rightItems = q.pary.map((p, idx) => ({ text: p.pravy, origIdx: idx }));
+// Deterministický pseudo-náhodný klíč podle quizSeed + čísla otázky + indexu páru
+rightItems.sort((a, b) => {
+  const hashA = Math.sin(quizSeed + globalQ * 31 + a.origIdx * 17) * 10000;
+  const hashB = Math.sin(quizSeed + globalQ * 31 + b.origIdx * 17) * 10000;
+  return (hashA - Math.floor(hashA)) - (hashB - Math.floor(hashB));
+});
 
           slidesHtml += `<div class="match-container">
             <svg class="match-svg"></svg>
